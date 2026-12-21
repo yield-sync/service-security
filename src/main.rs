@@ -4,6 +4,7 @@ mod database;
 mod database_schema;
 mod handler;
 mod schema;
+mod stock;
 
 use std::env;
 use std::error::Error;
@@ -18,6 +19,7 @@ use tokio::time::sleep;
 
 use crate::api::ApiState;
 use crate::database::database_connection::DatabaseConnection;
+use crate::handler::api::handler_api_service_asset::HandlerApiServiceAsset;
 use crate::handler::{ HandlerDatabaseSecuritySynchronizer, HandlerTime };
 
 type AppResult<T> = Result<T, Box<dyn Error>>;
@@ -83,7 +85,12 @@ async fn main() -> AppResult<()>
 
 	if let Some((service_key, listener)) = lookup_api
 	{
-		let state: ApiState = ApiState { db: db_connection.pool().clone(), service_key };
+		let service_asset: HandlerApiServiceAsset = HandlerApiServiceAsset::new(
+			env::var("APP__SERVICE_ASSET__URL").map_err(|_| "APP__SERVICE_ASSET__URL environment variable not set")?,
+			env::var("APP__SERVICE_ASSET__KEY").map_err(|_| "APP__SERVICE_ASSET__KEY environment variable not set")?,
+		);
+
+		let state: ApiState = ApiState { db: db_connection.pool().clone(), service_key, service_asset };
 
 		tokio::spawn(
 			async move
