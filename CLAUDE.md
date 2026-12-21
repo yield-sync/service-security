@@ -21,7 +21,7 @@ tables. It may read another service's tables, but never changes them: it asks th
 | server | `user`, `user_recovery`, `user_verification` |
 | service-asset | `asset`, `sector`, `industry` |
 | service-security | `security`, `security_profile`, `security_exchange_ticker`, `security_estimated_earnings_and_revenue`, `filing`, the `filing_*` tables, `sec_filing_info`, `sec_submission_file_hash` |
-| service-cryptocurrency | `cryptocurrency`, `cryptocurrency_platform`, `query_cryptocurrency`, the `create_cryptocurrency` procedure |
+| service-cryptocurrency | `cryptocurrency`, `cryptocurrency_platform`, `query_cryptocurrency` |
 | service-portfolio | `portfolio`, `portfolio_allocation_sector`, `position`, its triggers |
 | service-candle | `asset_candle` |
 
@@ -38,7 +38,13 @@ tables. It may read another service's tables, but never changes them: it asks th
   each, never one per position. It never reads the `asset`, `security` or `cryptocurrency` tables.
 - Calls to service-security and service-cryptocurrency send `Authorization: Bearer <key>`, matching that service's
   `APP__SERVICE_KEY`.
-- service-cryptocurrency's other logic (CoinGecko lookups, `/api/cryptocurrency`) still lives in server.
+- server → service-cryptocurrency for every `/api/cryptocurrency` route, service-security (`GET /security/{cik}`,
+  `/security/ticker/{ticker}`, `/security/search`) for `/api/stock`, and service-asset `GET /sector` for `/api/sector`.
+  server checks the user's login and the input, then calls them. It reads no table but its own.
+- service-cryptocurrency → service-asset `POST /asset/cryptocurrency` to create a coin's asset, `POST /asset/batch` for
+  names, sectors and industries, and `DELETE /asset/cryptocurrency/{coingecko_id}` to remove a coin (it cascades to the
+  `cryptocurrency` row and positions). CoinGecko lookups live in service-cryptocurrency.
+- service-security → service-asset `POST /asset/batch` for a stock's name, sector and industry.
 
 ## Tables and migrations
 
@@ -53,6 +59,11 @@ tables. It may read another service's tables, but never changes them: it asks th
 ## Deploy order
 
 server → service-asset → service-security → service-cryptocurrency → service-candle → service-portfolio
+
+Each service creates its own tables on start, then checks only for tables from services earlier in this order, never
+later ones. server checks for nothing: it only uses its own tables. So on an empty database, starting them in this
+order just works. Keep it that way: a service that needs a later service's table would make the two wait on each
+other.
 
 # Code style
 

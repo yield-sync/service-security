@@ -13,7 +13,7 @@ tables, listed here. It can read the others, but never changes them.
 | server | `user`, `user_recovery`, `user_verification` |
 | service-asset | `asset`, `sector`, `industry` |
 | service-security | `security`, `security_profile`, `security_exchange_ticker`, `security_estimated_earnings_and_revenue`, `filing`, the `filing_*` tables, `sec_filing_info`, `sec_submission_file_hash` |
-| service-cryptocurrency | `cryptocurrency`, `cryptocurrency_platform`, `query_cryptocurrency`, the `v_asset_cryptocurrency` view and the `create_cryptocurrency` procedure |
+| service-cryptocurrency | `cryptocurrency`, `cryptocurrency_platform`, `query_cryptocurrency` |
 | service-portfolio | `portfolio`, `portfolio_allocation_sector`, `position` and its triggers |
 | service-candle | `asset_candle` |
 
@@ -41,6 +41,9 @@ Each security's `asset` row belongs to service-asset. On every sync this service
 CIK, name, and the sector and industry from the SIC code, and stores the returned `asset_id` on the `security` row.
 The call is safe to repeat: the same CIK always gets the same asset.
 
+When the API shows a stock, it gets the stock's name, sector and industry from service-asset (`POST /asset/batch`). It
+never reads the `asset` table.
+
 ## API
 
 The API starts with the service and keeps answering while a sync runs. It doesn't start with `--once`.
@@ -49,10 +52,52 @@ The API starts with the service and keeps answering while a sync runs. It doesn'
 
 Returns `ok`. Needs no key.
 
+Every route below needs `Authorization: Bearer <APP__SERVICE_KEY>` (wrong or missing: 401). Routes that show a name,
+sector or industry ask service-asset for it and answer 503 if it's down.
+
+### `GET /security/{cik}`
+
+A stock's profile, tickers, latest SEC facts and earnings (server's `/api/stock/{cik}` returns this as it is). The CIK
+matches with or without leading zeros. 400 if it isn't numeric, 404 if there's no such stock.
+
+```json
+{
+	"stock": {
+		"asset_id": 1, "cik": "320193", "name": "Apple Inc.", "sector": "Technology", "industry": "Consumer Electronics",
+		"symbol": "AAPL", "exchange": "Nasdaq", "tickers": [{ "ticker": "AAPL", "exchange": "Nasdaq" }],
+		"sic": "3571", "ein": null, "entity_type": "operating", "ipo_date": null, "ceo": null, "full_time_employees": 0,
+		"website": "apple.com", "phone": "408-996-1010", "description": "Phones",
+		"business_address": { "street1": "One Apple Park Way", "street2": null, "city": "Cupertino", "state": "CA", "zip": "95014", "country": "US" },
+		"mailing_address": { "street1": null, "street2": null, "city": null, "state": null, "zip": null, "country": null },
+		"price_on_refresh": 254.49,
+		"latest_facts": { "shares_outstanding": { "value": 14840390000, "period_end": "2025-07-18", "accession_number": "0000320193-25-000002" }, "assets": null, "liabilities": null },
+		"updated_at": "2026-12-20T21:04:00Z"
+	},
+	"earnings": [
+		{ "report_date": "2025-06-28", "eps_estimated": 1.43, "eps_actual": 1.57, "revenue_estimated": 89000000000, "revenue_actual": 94036000000, "accession_number": "0000320193-25-000002" }
+	]
+}
+```
+
+`symbol` and `exchange` are the first ticker alphabetically, null if it has none. `earnings` merges third-party
+estimates with SEC actuals by report date, newest first, at most 8; either side is null when there isn't one.
+
+### `GET /security/ticker/{ticker}`
+
+Same as by CIK, for the security that owns the ticker. `brk.b` finds `BRK-B`. 404 if no security has it.
+
+### `GET /security/search?q=AAP&limit=25`
+
+Ticker prefix search: an exact ticker first, then shorter tickers, one row per ticker. `limit` defaults to 25, at most
+100. 400 if `q` has no ticker characters.
+
+```json
+[{ "asset_id": 1, "cik": "320193", "name": "Apple Inc.", "sector": "Technology", "industry": "Consumer Electronics", "symbol": "AAPL", "exchange": "Nasdaq" }]
+```
+
 ### `POST /security/batch`
 
-Looks up many securities at once (service-portfolio uses it to show a portfolio). Needs
-`Authorization: Bearer <APP__SERVICE_KEY>` (wrong or missing: 401).
+Looks up many securities at once (service-portfolio uses it to show a portfolio).
 
 Body: `{ "ciks": ["320193", "789019"] }`, at most 500. Response, one entry per security found (unknown CIKs are left
 out, duplicates come back once):
@@ -75,7 +120,7 @@ service-asset first. This service checks for `asset.security_cik` on start and e
 
 See `.env.example`. `APP__SERVICE_ASSET__URL` and `APP__SERVICE_ASSET__KEY` are required (the key must match
 service-asset's `APP__SERVICE_KEY`). `APP__SERVICE_KEY` is required unless you run with `--once`: it's the key other
-services send to the API, and service-portfolio's `APP__SERVICE_SECURITY__KEY` must be the same value. `PORT` is the
+services send to the API, and server's and service-portfolio's `APP__SERVICE_SECURITY__KEY` must be the same value. `PORT` is the
 API's port (default `8080`).
 
 On start it creates the database in the URL (e.g. `yield_sync_v1`) if it doesn't exist yet, so the MySQL user needs
@@ -93,6 +138,8 @@ already set up, then run:
 ```sh
 cargo test -- --include-ignored --test-threads=1
 ```
+
+The stock tests stand in for service-asset with a small fake server, so it doesn't need to be running.
 
 ## How it works
 

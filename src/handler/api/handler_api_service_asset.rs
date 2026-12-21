@@ -9,9 +9,22 @@ struct AssetResponse
 	asset_id: i32,
 }
 
+#[derive(Deserialize)]
+pub struct AssetDetail
+{
+	pub asset_id: i32,
+	pub name: String,
+	pub sector: String,
+	pub industry: String,
+
+	/// UTC, e.g. "2026-12-20T21:04:00Z"
+	pub updated_at: String,
+}
+
 /**
 * Talks to service-asset, which owns the asset table.
 */
+#[derive(Clone)]
 pub struct HandlerApiServiceAsset
 {
 	client: Client,
@@ -59,5 +72,26 @@ impl HandlerApiServiceAsset
 		let asset: AssetResponse = response.json().await?;
 
 		Ok(asset.asset_id)
+	}
+
+	/**
+	* Name, sector, industry and last change of each asset. Ids service-asset doesn't have are left out.
+	*/
+	pub async fn batch(&self, asset_ids: &[i32]) -> Result<Vec<AssetDetail>, Box<dyn std::error::Error>>
+	{
+		let response = self.client.post(format!("{}/asset/batch", self.url)).bearer_auth(&self.key).json(
+			&json!({ "asset_ids": asset_ids })
+		).send().await?;
+
+		let status = response.status();
+
+		if !status.is_success()
+		{
+			let body: String = response.text().await.unwrap_or_default();
+
+			return Err(format!("service-asset returned {} for a batch: {}", status, body).into());
+		}
+
+		Ok(response.json().await?)
 	}
 }
