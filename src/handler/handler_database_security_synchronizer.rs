@@ -19,6 +19,7 @@ use crate::handler::data::handler_filing_revenue_from_contract_with_customer::{
 	HandlerFilingRevenueFromContractWithCustomer,
 };
 use crate::handler::data::handler_sec_submission_file_hash::HandlerSecSubmissionFileHash;
+use crate::handler::data::handler_security_estimated_earnings::HandlerSecurityEstimatedEarnings;
 use crate::handler::file::zip::HandlerFileCompanyfactsZip;
 use crate::handler::file::zip::HandlerFileSubmissionsZip;
 use crate::schema::Companyfacts;
@@ -39,6 +40,7 @@ pub struct HandlerDatabaseSecuritySynchronizer
 	h_filing_revenue_from_contract_with_customer: HandlerFilingRevenueFromContractWithCustomer,
 	h_sec_submission_file_hash: HandlerSecSubmissionFileHash,
 	h_security: HandlerSecurity,
+	h_security_estimated_earnings: HandlerSecurityEstimatedEarnings,
 	h_security_exchange_ticker: HandlerSecurityExchangeTicker,
 	h_filing: HandlerFiling,
 	t_filing: TableSecurityFiling,
@@ -81,6 +83,11 @@ impl HandlerDatabaseSecuritySynchronizer
 				h_security: HandlerSecurity::new(
 					db_connection.clone(),
 					HandlerApiServiceAsset::new(service_asset_url, service_asset_key),
+				),
+				h_security_estimated_earnings: HandlerSecurityEstimatedEarnings::new(
+					db_connection.clone(),
+					std::env::var("API__MASSIVE__KEY").ok(),
+					std::env::var("API__FMP__KEY").ok(),
 				),
 				h_security_exchange_ticker: HandlerSecurityExchangeTicker::new(db_connection.clone()),
 				h_filing: HandlerFiling::new(db_connection.clone()),
@@ -344,6 +351,11 @@ impl HandlerDatabaseSecuritySynchronizer
 		log_info!("Building security profile at {}", Local::now().format("%Y-%m-%d %H:%M:%S"));
 
 		self._process_submission_files(force_synchronize).await?;
+
+		if let Err(e) = self.h_security_estimated_earnings.synchronize().await
+		{
+			log_error!("Failed to synchronize earnings estimates: {}", e);
+		}
 
 		log_info!("Security profiles built successfully");
 
