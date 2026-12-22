@@ -326,9 +326,9 @@ mod tests
 						return Ok(
 							Json(
 								json!({ "results": [
-									{ "ticker": "ZZEE.B", "date": date, "estimated_eps": 9.99 },
+									{ "ticker": "QQEE.B", "date": date, "estimated_eps": 9.99 },
 									{
-										"ticker": "ZZEE.A", "date": date, "estimated_eps": 1.25, "estimated_revenue": 5000.0,
+										"ticker": "QQEE.A", "date": date, "estimated_eps": 1.25, "estimated_revenue": 5000.0,
 									},
 								] })
 							)
@@ -351,7 +351,7 @@ mod tests
 					match from <= date && date <= to && query["apikey"] == "fmp-key"
 					{
 						true => Json(
-							json!([{ "symbol": "ZZEE-A", "date": date, "epsEstimated": 2.5, "revenueEstimated": null }])
+							json!([{ "symbol": "QQEE-A", "date": date, "epsEstimated": 2.5, "revenueEstimated": null }])
 						),
 						false => Json(json!([])),
 					}
@@ -397,7 +397,7 @@ mod tests
 		sqlx::query(
 			r#"
 				INSERT INTO security_exchange_ticker (security_cik, exchange, ticker)
-				VALUES (?, 'NYSE', 'ZZEE-A'), (?, 'NYSE', 'ZZEE-B')
+				VALUES (?, 'NYSE', 'QQEE-A'), (?, 'NYSE', 'QQEE-B')
 			"#
 		).bind(
 			CIK
