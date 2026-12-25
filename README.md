@@ -130,7 +130,7 @@ service-asset first. This service checks for `asset.security_cik` on start and e
 ## Configuration
 
 See `.env.example`. `APP__SERVICE_ASSET__URL` and `APP__SERVICE_ASSET__KEY` are required (the key must match
-service-asset's `APP__SERVICE_KEY`). `APP__SERVICE_KEY` is required unless you run with `--once`: it's the key other
+service-asset's `APP__SERVICE_KEY`). `APP__SERVICE_KEY` is required unless you run with `--once` or `--estimates-only`: it's the key other
 services send to the API, and server's and service-portfolio's `APP__SERVICE_SECURITY__KEY` must be the same value. `PORT` is the
 API's port (default `8080`).
 
@@ -172,6 +172,13 @@ cargo run --release
 
 `cargo run --release`
 `cargo run --release -- --skip-run-immediately`
+
+### Earnings estimates only
+
+`cargo run --release -- --estimates-only`
+
+Fetches the estimates for the securities already in the database, without the SEC sync, then exits. It needs
+`APP__DATABASE__URL` and an FMP or Massive key. Each run counts against the key's request limit.
 
 ## Formatting
 
