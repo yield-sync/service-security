@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{ Days, Local, NaiveDate };
-use reqwest::Client;
+use reqwest::{ Client, StatusCode };
 use rust_decimal::Decimal;
 use serde::Deserialize;
 
@@ -85,6 +85,7 @@ impl HandlerSecurityEstimatedEarnings
 		let to: NaiveDate = today + Days::new(DAYS_AHEAD);
 		let client: Client = Client::builder().timeout(Duration::from_secs(60)).build()?;
 		let mut estimates: Vec<Estimate> = Vec::new();
+		let mut complete: bool = true;
 
 		if let Some(key) = &self.massive_key
 		{
@@ -148,23 +149,44 @@ impl HandlerSecurityEstimatedEarnings
 			{
 				let window_to: NaiveDate = to.min(window_from + Days::new(FMP_WINDOW_DAYS - 1));
 
-				// without_url: the URL holds the API key
-				let rows: Vec<Estimate> = client.get(format!("{}/stable/earnings-calendar", self.fmp_url)).query(
-					&[("from", window_from.to_string()), ("to", window_to.to_string()), ("apikey", key.clone())]
-				).send().await.and_then(
-					|response| response.error_for_status()
-				).map_err(
-					reqwest::Error::without_url
-				)?.json().await.map_err(
-					reqwest::Error::without_url
-				)?;
-
-				if rows.len() >= 4000
+				let response: Result<Vec<Estimate>, reqwest::Error> = async
 				{
-					log_warn!("FMP cut off the estimates between {} and {}", window_from, window_to);
+					client.get(format!("{}/stable/earnings-calendar", self.fmp_url)).query(
+						&[("from", window_from.to_string()), ("to", window_to.to_string()), ("apikey", key.clone())]
+					).send().await?.error_for_status()?.json().await
+				}.await;
+
+				match response
+				{
+					Ok(rows) =>
+					{
+						if rows.len() >= 4000
+						{
+							log_warn!("FMP cut off the estimates between {} and {}", window_from, window_to);
+						}
+
+						estimates.extend(rows);
+					}
+					Err(e) =>
+					{
+						let status: Option<StatusCode> = e.status();
+
+						complete = false;
+
+						// without_url: the URL holds the API key
+						log_error!("FMP request for {} to {} failed: {}", window_from, window_to, e.without_url());
+
+						// A bad key or a used up limit fails every later request too
+						if matches!(
+							status,
+							Some(StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS)
+						)
+						{
+							break;
+						}
+					}
 				}
 
-				estimates.extend(rows);
 				window_from = window_to + Days::new(1);
 			}
 		}
@@ -232,7 +254,8 @@ impl HandlerSecurityEstimatedEarnings
 		}
 
 		let mut transaction = self.db_connection.pool().begin().await?;
-		let securities: HashSet<&String> = rows.keys().map(|(cik, _)| cik).collect();
+		// After a failed request the old rows may be all there is for those dates, so nothing is deleted
+		let securities: HashSet<&String> = rows.keys().filter(|_| complete).map(|(cik, _)| cik).collect();
 
 		// Replace the range, so announcements that moved or now match a filing don't leave old rows behind
 		for cik in securities
@@ -373,8 +396,6 @@ mod tests
 
 		let db_connection: Arc<DatabaseConnection> = Arc::new(DatabaseConnection::new().await.unwrap());
 
-		db_connection.prepare().await.unwrap();
-
 		let db = db_connection.pool();
 
 		sqlx::query("DELETE FROM asset WHERE security_cik = ?").bind(CIK).execute(db).await.unwrap();
@@ -473,6 +494,95 @@ mod tests
 			handler.synchronize().await.unwrap();
 
 			assert_eq!(saved(&db_connection).await, vec![expected]);
+		}
+	}
+
+	#[tokio::test]
+	#[ignore]
+	async fn a_failed_fmp_request_keeps_the_rest_and_the_old_rows()
+	{
+		let date: NaiveDate = Local::now().date_naive() - Days::new(10);
+		let period_end: NaiveDate = date - Days::new(30);
+		let old_date: NaiveDate = date - Days::new(200);
+
+		// (status of the failing requests, expected requests, whether the new estimate is saved)
+		for (status, expected_requests, saved_new) in [
+			(StatusCode::PAYMENT_REQUIRED, 171, true),
+			(StatusCode::INTERNAL_SERVER_ERROR, 171, true),
+			(StatusCode::UNAUTHORIZED, 1, false),
+			(StatusCode::TOO_MANY_REQUESTS, 1, false),
+		]
+		{
+			let db_connection: Arc<DatabaseConnection> = seed(period_end).await;
+
+			sqlx::query(
+				r#"
+					INSERT INTO security_estimated_earnings_and_revenue (security_cik, report_date, eps_estimated)
+					VALUES (?, ?, 7)
+				"#
+			).bind(
+				CIK
+			).bind(
+				old_date
+			).execute(
+				db_connection.pool()
+			).await.unwrap();
+
+			let listener: TcpListener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+			let url: String = format!("http://{}", listener.local_addr().unwrap());
+			let requests: Arc<AtomicUsize> = Arc::new(AtomicUsize::new(0));
+			let counter: Arc<AtomicUsize> = requests.clone();
+
+			// Every range that ends before the announcement fails
+			let router: Router = Router::new().route(
+				"/stable/earnings-calendar",
+				get(
+					move |Query(query): Query<HashMap<String, String>>| async move
+					{
+						counter.fetch_add(1, Ordering::SeqCst);
+
+						let from: NaiveDate = query["from"].parse().unwrap();
+						let to: NaiveDate = query["to"].parse().unwrap();
+
+						if to < date
+						{
+							return Err(status);
+						}
+
+						match from <= date
+						{
+							true => Ok(Json(json!([{ "symbol": "QQEE-A", "date": date, "epsEstimated": 2.5 }]))),
+							false => Ok(Json(json!([]))),
+						}
+					}
+				),
+			);
+
+			tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+			let mut handler: HandlerSecurityEstimatedEarnings = HandlerSecurityEstimatedEarnings::new(
+				db_connection.clone(),
+				None,
+				Some("fmp-key".to_string()),
+			);
+
+			handler.fmp_url = url;
+
+			handler.synchronize().await.unwrap();
+
+			let mut expected = vec![(old_date, Some(Decimal::new(7_000_000, 6)), None)];
+
+			if saved_new
+			{
+				expected.push((period_end, Some(Decimal::new(2_500_000, 6)), None));
+			}
+
+			let mut rows = saved(&db_connection).await;
+
+			rows.sort();
+
+			assert_eq!(requests.load(Ordering::SeqCst), expected_requests, "{}", status);
+			assert_eq!(rows, expected, "{}", status);
 		}
 	}
 
