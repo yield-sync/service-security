@@ -8,17 +8,19 @@ mod stock;
 
 use std::env;
 use std::error::Error;
-use std::sync::Arc;
+use std::str::FromStr;
+use std::time::Duration;
 
 use chrono::Local;
 use clap::Parser;
 use dotenvy::dotenv;
+use sqlx::mysql::{ MySqlConnectOptions, MySqlPoolOptions };
+use sqlx::MySqlPool;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{ signal, SignalKind };
 use tokio::time::sleep;
 
 use crate::api::ApiState;
-use crate::database::database_connection::DatabaseConnection;
 use crate::handler::api::handler_api_service_asset::HandlerApiServiceAsset;
 use crate::handler::{ HandlerDatabaseSecuritySynchronizer, HandlerTime };
 
@@ -79,9 +81,19 @@ async fn main() -> AppResult<()>
 		}
 	};
 
-	let db_connection = Arc::new(DatabaseConnection::new().await?);
+	let database_url: String = env::var("APP__DATABASE__URL").map_err(
+		|_| "APP__DATABASE__URL environment variable not set"
+	)?;
 
-	db_connection.prepare().await?;
+	let options: MySqlConnectOptions = MySqlConnectOptions::from_str(&database_url)?;
+
+	database_schema::create_database(&options).await?;
+
+	let db: MySqlPool = MySqlPoolOptions::new().max_connections(5).acquire_timeout(Duration::from_secs(10)).connect_with(
+		options
+	).await?;
+
+	database_schema::prepare(&db).await?;
 
 	if let Some((service_key, listener)) = lookup_api
 	{
@@ -90,7 +102,7 @@ async fn main() -> AppResult<()>
 			env::var("APP__SERVICE_ASSET__KEY").map_err(|_| "APP__SERVICE_ASSET__KEY environment variable not set")?,
 		);
 
-		let state: ApiState = ApiState { db: db_connection.pool().clone(), service_key, service_asset };
+		let state: ApiState = ApiState { db: db.clone(), service_key, service_asset };
 
 		tokio::spawn(
 			async move
@@ -103,7 +115,7 @@ async fn main() -> AppResult<()>
 		);
 	}
 
-	let handler_database_security_synchronizer = HandlerDatabaseSecuritySynchronizer::new(db_connection.clone()).await?;
+	let handler_database_security_synchronizer = HandlerDatabaseSecuritySynchronizer::new(db.clone()).await?;
 
 	let result = run(&args, &handler_database_security_synchronizer).await;
 
@@ -112,11 +124,8 @@ async fn main() -> AppResult<()>
 		log_error!("Fatal error: {}", e);
 	}
 
-	// Cleanup happens exactly once, and a close failure never masks the original error
-	if let Err(e) = db_connection.close().await
-	{
-		log_error!("Failed to close database connection: {}", e);
-	}
+	// Cleanup happens exactly once, after a failed run too
+	db.close().await;
 
 	result
 }

@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::schema::CommonStockSharesOutstanding;
 
 use crate::{ log_debug, log_superdebug, };
@@ -18,12 +16,12 @@ impl HandlerFilingCommonStockSharesOutstanding
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
 			table_filing_common_stock_shares_outstanding: TableFilingCommonStockSharesOutstanding::new(
-				db_connection.clone()
+				db.clone()
 			),
 		}
 	}

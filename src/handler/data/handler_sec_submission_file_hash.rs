@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 
 use crate::database::table_sec_submission_file_hash::{ TableSecSubmissionFileHash };
 
@@ -18,11 +16,11 @@ impl HandlerSecSubmissionFileHash
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			table_sec_submission_file_hash: TableSecSubmissionFileHash::new(db_connection.clone()),
+			table_sec_submission_file_hash: TableSecSubmissionFileHash::new(db.clone()),
 		}
 	}
 

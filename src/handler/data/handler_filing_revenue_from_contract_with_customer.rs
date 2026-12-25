@@ -1,7 +1,6 @@
 use std::collections::{ HashMap, HashSet };
-use std::sync::Arc;
 
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::schema::DurationFact;
 
 use crate::{ log_debug, log_superdebug };
@@ -20,12 +19,12 @@ impl HandlerFilingRevenueFromContractWithCustomer
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
 			table_filing_revenue_from_contract_with_customer: TableFilingRevenueFromContractWithCustomer::new(
-				db_connection.clone()
+				db.clone()
 			),
 		}
 	}

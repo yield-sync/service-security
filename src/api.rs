@@ -248,7 +248,7 @@ mod tests
 	use tower::ServiceExt;
 
 	use super::*;
-	use crate::database::database_connection::DatabaseConnection;
+	use crate::database_schema;
 
 
 	const KEY: &str = "test-key";
@@ -446,11 +446,11 @@ mod tests
 	{
 		dotenvy::dotenv().ok();
 
-		let db_connection: DatabaseConnection = DatabaseConnection::new().await.unwrap();
+		let db: MySqlPool = MySqlPool::connect(&std::env::var("APP__DATABASE__URL").unwrap()).await.unwrap();
 
-		db_connection.prepare().await.unwrap();
+		database_schema::prepare(&db).await.unwrap();
 
-		db_connection.pool().clone()
+		db
 	}
 
 	#[tokio::test]
@@ -641,11 +641,11 @@ mod tests
 	{
 		dotenvy::dotenv().ok();
 
-		let db_connection: DatabaseConnection = DatabaseConnection::new().await.unwrap();
+		let pool: MySqlPool = MySqlPool::connect(&std::env::var("APP__DATABASE__URL").unwrap()).await.unwrap();
 
-		db_connection.prepare().await.unwrap();
+		database_schema::prepare(&pool).await.unwrap();
 
-		let db: &MySqlPool = db_connection.pool();
+		let db: &MySqlPool = &pool;
 
 		sqlx::query("DELETE FROM asset WHERE security_cik IN ('9999981', '9999982')").execute(db).await.unwrap();
 

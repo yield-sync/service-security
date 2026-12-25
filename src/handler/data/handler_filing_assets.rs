@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::schema::Assets;
 
 use crate::{ log_debug, log_superdebug };
@@ -18,11 +16,11 @@ impl HandlerFilingAssets
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			table_filing_assets: TableFilingAssets::new(db_connection.clone()),
+			table_filing_assets: TableFilingAssets::new(db.clone()),
 		}
 	}
 

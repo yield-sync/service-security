@@ -1,9 +1,6 @@
-use std::sync::Arc;
-
-use super::database_connection::DatabaseConnection;
 use crate::schema::EntityCommonStockSharesOutstanding;
 
-use sqlx::FromRow;
+use sqlx::{ FromRow, MySqlPool };
 
 
 #[derive(Debug, FromRow)]
@@ -13,15 +10,15 @@ pub struct RowFilingEntityCommonStockSharesOutstanding
 
 pub struct TableFilingEntityCommonStockSharesOutstanding
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 
 impl TableFilingEntityCommonStockSharesOutstanding
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn create_row(
@@ -51,7 +48,7 @@ impl TableFilingEntityCommonStockSharesOutstanding
 		).bind(
 			&entity_common_stock_shares_outstanding.val
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -67,7 +64,7 @@ impl TableFilingEntityCommonStockSharesOutstanding
 		).bind(
 			filing_accession_number
 		).fetch_optional(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(existing_row)

@@ -1,9 +1,6 @@
-use std::sync::Arc;
-
-use super::database_connection::DatabaseConnection;
 use crate::schema::Liabilities;
 
-use sqlx::FromRow;
+use sqlx::{ FromRow, MySqlPool };
 
 
 #[derive(Debug, FromRow)]
@@ -13,15 +10,15 @@ pub struct RowFilingLiabilities
 
 pub struct TableFilingLiabilities
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 
 impl TableFilingLiabilities
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn create_row(&self, liabilities: &Liabilities) -> Result<(), Box<dyn std::error::Error>>
@@ -39,7 +36,7 @@ impl TableFilingLiabilities
 		).bind(
 			liabilities.val
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -58,7 +55,7 @@ impl TableFilingLiabilities
 		).bind(
 			end
 		).fetch_optional(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(existing_row)

@@ -1,4 +1,3 @@
-pub mod database_connection;
 pub mod table_filing_assets;
 pub mod table_filing_earnings_per_share_basic;
 pub mod table_filing_liabilities;

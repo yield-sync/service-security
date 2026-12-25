@@ -1,11 +1,9 @@
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use chrono::{ NaiveDate, NaiveDateTime };
 
-use super::database_connection::DatabaseConnection;
 
-use sqlx::FromRow;
+use sqlx::{ FromRow, MySqlPool };
 
 
 #[derive(Debug, FromRow)]
@@ -15,15 +13,15 @@ pub struct RowSecurityFiling
 
 pub struct TableSecurityFiling
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 
 impl TableSecurityFiling
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn create_row(
@@ -54,7 +52,7 @@ impl TableSecurityFiling
 		).bind(
 			acceptance
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -72,7 +70,7 @@ impl TableSecurityFiling
 		let rows: Vec<(String,)> = sqlx::query_as("SELECT accession_number FROM filing WHERE security_cik = ?").bind(
 			security_cik
 		).fetch_all(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(rows.into_iter().map(|(accession_number,)| accession_number).collect())
@@ -88,7 +86,7 @@ impl TableSecurityFiling
 			).bind(
 				accession_number
 			).fetch_optional(
-				self.db_connection.pool()
+				&self.db
 			).await?;
 
 			Ok(existing_row)

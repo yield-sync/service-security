@@ -1,8 +1,4 @@
-use std::sync::Arc;
-
-use super::database_connection::DatabaseConnection;
-
-use sqlx::FromRow;
+use sqlx::{ FromRow, MySqlPool };
 
 
 #[derive(Debug, FromRow)]
@@ -12,15 +8,15 @@ pub struct RowFilingEarningsPerShareBasic
 
 pub struct TableFilingEarningsPerShareBasic
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 
 impl TableFilingEarningsPerShareBasic
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	/**
@@ -45,7 +41,7 @@ impl TableFilingEarningsPerShareBasic
 		).bind(
 			earnings_per_share
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -61,7 +57,7 @@ impl TableFilingEarningsPerShareBasic
 		).bind(
 			filing_accession_number
 		).fetch_optional(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(existing_row)

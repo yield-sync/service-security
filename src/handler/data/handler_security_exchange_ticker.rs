@@ -1,8 +1,7 @@
 use std::collections::HashSet;
-use std::sync::Arc;
 use sqlx::Row;
 
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::database::table_security_exchange_ticker::TableSecurityExchangeTicker;
 
 use crate::{ log_debug, log_superdebug };
@@ -19,11 +18,11 @@ impl HandlerSecurityExchangeTicker
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			t_security_exchange_ticker: TableSecurityExchangeTicker::new(db_connection.clone()),
+			t_security_exchange_ticker: TableSecurityExchangeTicker::new(db.clone()),
 		}
 	}
 

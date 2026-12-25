@@ -1,9 +1,8 @@
 use chrono::{ Local };
 
 use std::collections::{ HashMap, HashSet };
-use std::sync::Arc;
 
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::database::table_filing::TableSecurityFiling;
 use crate::database::table_security::TableSecurity;
 use crate::handler::HandlerApiSec;
@@ -51,7 +50,7 @@ impl HandlerDatabaseSecuritySynchronizer
 	/**
 	* Constructor
 	*/
-	pub async fn new(db_connection: Arc<DatabaseConnection>) -> Result<Self, Box<dyn std::error::Error>>
+	pub async fn new(db: MySqlPool) -> Result<Self, Box<dyn std::error::Error>>
 	{
 		let service_asset_url: String = std::env::var("APP__SERVICE_ASSET__URL").map_err(
 			|_| "APP__SERVICE_ASSET__URL environment variable not set"
@@ -65,27 +64,27 @@ impl HandlerDatabaseSecuritySynchronizer
 			Self
 			{
 				h_api_sec: HandlerApiSec::new(),
-				h_sec_submission_file_hash: HandlerSecSubmissionFileHash::new(db_connection.clone()),
+				h_sec_submission_file_hash: HandlerSecSubmissionFileHash::new(db.clone()),
 				h_filing_entity_common_stock_shares_outstanding: HandlerFilingEntityCommonStockSharesOutstanding::new(
-					db_connection.clone()
+					db.clone()
 				),
-				h_filing_assets: HandlerFilingAssets::new(db_connection.clone()),
+				h_filing_assets: HandlerFilingAssets::new(db.clone()),
 				h_filing_common_stock_shares_outstanding: HandlerFilingCommonStockSharesOutstanding::new(
-					db_connection.clone()
+					db.clone()
 				),
-				h_filing_earnings_per_share_basic: HandlerFilingEarningsPerShareBasic::new(db_connection.clone()),
-				h_filing_liabilities: HandlerFilingLiabilities::new(db_connection.clone()),
+				h_filing_earnings_per_share_basic: HandlerFilingEarningsPerShareBasic::new(db.clone()),
+				h_filing_liabilities: HandlerFilingLiabilities::new(db.clone()),
 				h_filing_revenue_from_contract_with_customer: HandlerFilingRevenueFromContractWithCustomer::new(
-					db_connection.clone()
+					db.clone()
 				),
 				h_security: HandlerSecurity::new(
-					db_connection.clone(),
+					db.clone(),
 					HandlerApiServiceAsset::new(service_asset_url, service_asset_key),
 				),
-				h_security_exchange_ticker: HandlerSecurityExchangeTicker::new(db_connection.clone()),
-				h_filing: HandlerFiling::new(db_connection.clone()),
-				t_filing: TableSecurityFiling::new(db_connection.clone()),
-				t_security: TableSecurity::new(db_connection.clone()),
+				h_security_exchange_ticker: HandlerSecurityExchangeTicker::new(db.clone()),
+				h_filing: HandlerFiling::new(db.clone()),
+				t_filing: TableSecurityFiling::new(db.clone()),
+				t_security: TableSecurity::new(db.clone()),
 			}
 		)
 	}

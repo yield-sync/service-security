@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 
 use crate::database::table_filing::{ TableSecurityFiling, };
 
@@ -19,11 +17,11 @@ impl HandlerFiling
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			t_filing: TableSecurityFiling::new(db_connection.clone()),
+			t_filing: TableSecurityFiling::new(db.clone()),
 		}
 	}
 

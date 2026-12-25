@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::database::table_security::TableSecurity;
 use crate::handler::data::sic_sector_industry::sector_and_industry_from_sic;
 use crate::handler::HandlerApiServiceAsset;
@@ -39,12 +37,12 @@ impl HandlerSecurity
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>, h_api_service_asset: HandlerApiServiceAsset) -> Self
+	pub fn new(db: MySqlPool, h_api_service_asset: HandlerApiServiceAsset) -> Self
 	{
 		Self
 		{
 			h_api_service_asset,
-			t_security: TableSecurity::new(db_connection.clone()),
+			t_security: TableSecurity::new(db.clone()),
 		}
 	}
 
@@ -128,6 +126,8 @@ impl HandlerSecurity
 mod tests
 {
 	use super::*;
+	use crate::database_schema;
+	use std::sync::Arc;
 	use std::sync::Mutex;
 
 	use axum::extract::State;
@@ -200,23 +200,23 @@ mod tests
 		}
 	}
 
-	async fn test_db() -> Arc<DatabaseConnection>
+	async fn test_db() -> MySqlPool
 	{
 		dotenvy::dotenv().ok();
 
-		let db_connection = Arc::new(DatabaseConnection::new().await.unwrap());
+		let db: MySqlPool = MySqlPool::connect(&std::env::var("APP__DATABASE__URL").unwrap()).await.unwrap();
 
-		db_connection.prepare().await.unwrap();
+		database_schema::prepare(&db).await.unwrap();
 
-		db_connection
+		db
 	}
 
 	#[tokio::test]
 	#[ignore]
 	async fn synchronize_creates_then_updates_security_through_service_asset()
 	{
-		let db_connection = test_db().await;
-		let pool = db_connection.pool();
+		let db: MySqlPool = test_db().await;
+		let pool: &MySqlPool = &db;
 
 		sqlx::query("DELETE FROM asset WHERE security_cik = '9999995'").execute(pool).await.unwrap();
 
@@ -233,7 +233,7 @@ mod tests
 		let (url, requests) = fake_service_asset(StatusCode::OK, asset_id).await;
 
 		let handler = HandlerSecurity::new(
-			db_connection.clone(),
+			db.clone(),
 			HandlerApiServiceAsset::new(url, "test-key".to_string()),
 		);
 
@@ -286,15 +286,15 @@ mod tests
 	#[ignore]
 	async fn service_asset_error_stops_before_writing_the_security()
 	{
-		let db_connection = test_db().await;
-		let pool = db_connection.pool();
+		let db: MySqlPool = test_db().await;
+		let pool: &MySqlPool = &db;
 
 		sqlx::query("DELETE FROM security WHERE cik = '9999996'").execute(pool).await.unwrap();
 
 		let (url, _) = fake_service_asset(StatusCode::UNAUTHORIZED, 0).await;
 
 		let handler = HandlerSecurity::new(
-			db_connection.clone(),
+			db.clone(),
 			HandlerApiServiceAsset::new(url, "wrong".to_string()),
 		);
 

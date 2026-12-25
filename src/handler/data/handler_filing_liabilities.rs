@@ -1,7 +1,6 @@
 use std::collections::HashSet;
-use std::sync::Arc;
 
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::schema::Liabilities;
 
 use crate::{ log_debug, log_superdebug };
@@ -19,11 +18,11 @@ impl HandlerFilingLiabilities
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			table_filing_liabilities: TableFilingLiabilities::new(db_connection.clone()),
+			table_filing_liabilities: TableFilingLiabilities::new(db.clone()),
 		}
 	}
 

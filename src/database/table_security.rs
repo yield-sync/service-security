@@ -1,6 +1,4 @@
-use std::sync::Arc;
-use sqlx::FromRow;
-use super::database_connection::DatabaseConnection;
+use sqlx::{ FromRow, MySqlPool };
 
 
 #[derive(Debug, FromRow)]
@@ -10,21 +8,21 @@ pub struct SecurityRow
 
 pub struct TableSecurity
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 
 impl TableSecurity
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn get_by_cik(&self, cik: &str) -> Result<Option<SecurityRow>, Box<dyn std::error::Error>>
 	{
 		let row = sqlx::query_as::<_, SecurityRow>("SELECT cik FROM security WHERE cik = ?").bind(cik).fetch_optional(
-			&*self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(row)
@@ -51,7 +49,7 @@ impl TableSecurity
 		website: &str,
 	) -> Result<(), Box<dyn std::error::Error>>
 	{
-		let mut transaction = self.db_connection.pool().begin().await?;
+		let mut transaction = self.db.begin().await?;
 
 		sqlx::query("INSERT INTO security (asset_id, cik) VALUES (?, ?)").bind(asset_id).bind(cik).execute(
 			&mut *transaction
@@ -182,7 +180,7 @@ impl TableSecurity
 		).bind(
 			cik
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		// Fetch and return the updated row
@@ -191,7 +189,7 @@ impl TableSecurity
 		).bind(
 	   		cik
 		).fetch_one(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(security)
@@ -208,6 +206,7 @@ impl TableSecurity
 mod tests
 {
 	use super::*;
+	use crate::database_schema;
 
 
 	/**
@@ -217,11 +216,11 @@ mod tests
 	{
 		dotenvy::dotenv().ok();
 
-		let db_connection = Arc::new(DatabaseConnection::new().await.unwrap());
+		let db: MySqlPool = MySqlPool::connect(&std::env::var("APP__DATABASE__URL").unwrap()).await.unwrap();
 
-		db_connection.prepare().await.unwrap();
+		database_schema::prepare(&db).await.unwrap();
 
-		sqlx::query("DELETE FROM asset WHERE security_cik = ?").bind(cik).execute(db_connection.pool()).await.unwrap();
+		sqlx::query("DELETE FROM asset WHERE security_cik = ?").bind(cik).execute(&db).await.unwrap();
 
 		let asset_id: i32 = sqlx::query(
 			r#"
@@ -231,15 +230,15 @@ mod tests
 		).bind(
 			cik
 		).execute(
-			db_connection.pool()
+			&db
 		).await.unwrap().last_insert_id() as i32;
 
-		(TableSecurity::new(db_connection), asset_id)
+		(TableSecurity::new(db), asset_id)
 	}
 
 	async fn count(table: &TableSecurity, sql: &str, cik: &str) -> i64
 	{
-		let (n,): (i64,) = sqlx::query_as(sql).bind(cik).fetch_one(table.db_connection.pool()).await.unwrap();
+		let (n,): (i64,) = sqlx::query_as(sql).bind(cik).fetch_one(&table.db).await.unwrap();
 
 		n
 	}
@@ -275,7 +274,7 @@ mod tests
 		assert!(duplicate.unwrap_err().to_string().contains("Duplicate entry"), "original error is passed through");
 		assert_eq!(count(&table, "SELECT COUNT(*) FROM security WHERE cik = ?", "9999999").await, 1);
 
-		sqlx::query("DELETE FROM asset WHERE id = ?").bind(asset_id).execute(table.db_connection.pool()).await.unwrap();
+		sqlx::query("DELETE FROM asset WHERE id = ?").bind(asset_id).execute(&table.db).await.unwrap();
 	}
 
 	#[tokio::test]
@@ -301,7 +300,7 @@ mod tests
 		).await.unwrap();
 
 		sqlx::query("DELETE FROM security_profile WHERE security_cik = '9999998'").execute(
-			table.db_connection.pool()
+			&table.db
 		).await.unwrap();
 
 		table.update_row(
@@ -322,7 +321,7 @@ mod tests
 		let (city,): (String,) = sqlx::query_as(
 			"SELECT business_city FROM security_profile WHERE security_cik = '9999998'"
 		).fetch_one(
-			table.db_connection.pool()
+			&table.db
 		).await.unwrap();
 
 		assert_eq!(city, "Dallas");
@@ -345,11 +344,11 @@ mod tests
 		let (city,): (String,) = sqlx::query_as(
 			"SELECT business_city FROM security_profile WHERE security_cik = '9999998'"
 		).fetch_one(
-			table.db_connection.pool()
+			&table.db
 		).await.unwrap();
 
 		assert_eq!(city, "Houston", "the profile is updated");
 
-		sqlx::query("DELETE FROM asset WHERE id = ?").bind(asset_id).execute(table.db_connection.pool()).await.unwrap();
+		sqlx::query("DELETE FROM asset WHERE id = ?").bind(asset_id).execute(&table.db).await.unwrap();
 	}
 }

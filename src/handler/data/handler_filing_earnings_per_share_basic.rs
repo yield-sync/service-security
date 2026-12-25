@@ -1,7 +1,6 @@
 use std::collections::{ HashMap, HashSet };
-use std::sync::Arc;
 
-use crate::database::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 use crate::schema::DurationFact;
 
 use crate::{ log_debug, log_superdebug };
@@ -20,11 +19,11 @@ impl HandlerFilingEarningsPerShareBasic
 	/**
 	* @visibility: Public
 	*/
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
 		Self
 		{
-			table_filing_earnings_per_share_basic: TableFilingEarningsPerShareBasic::new(db_connection.clone()),
+			table_filing_earnings_per_share_basic: TableFilingEarningsPerShareBasic::new(db.clone()),
 		}
 	}
 

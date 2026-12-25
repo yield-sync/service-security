@@ -1,7 +1,5 @@
-use std::sync::Arc;
-use sqlx::FromRow;
+use sqlx::{ FromRow, MySqlPool };
 
-use super::database_connection::DatabaseConnection;
 
 
 #[derive(Debug, FromRow)]
@@ -11,14 +9,14 @@ pub struct TableSecSubmissionFileHashRow
 
 pub struct TableSecSubmissionFileHash
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 impl TableSecSubmissionFileHash
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn create_row(&self, submission_file_name: &str, hash: &str,) -> Result<(), Box<dyn std::error::Error>>
@@ -30,7 +28,7 @@ impl TableSecSubmissionFileHash
 		).bind(
 			hash
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -49,7 +47,7 @@ impl TableSecSubmissionFileHash
 		).bind(
 			hash
 		).fetch_optional(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(result)

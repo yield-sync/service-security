@@ -1,19 +1,18 @@
-use std::sync::Arc;
 use sqlx::mysql::MySqlRow;
 
-use super::database_connection::DatabaseConnection;
+use sqlx::MySqlPool;
 
 
 pub struct TableSecurityExchangeTicker
 {
-	db_connection: Arc<DatabaseConnection>,
+	db: MySqlPool,
 }
 
 impl TableSecurityExchangeTicker
 {
-	pub fn new(db_connection: Arc<DatabaseConnection>) -> Self
+	pub fn new(db: MySqlPool) -> Self
 	{
-		Self { db_connection }
+		Self { db }
 	}
 
 	pub async fn read_rows(&self, security_cik: &str) -> Result<Vec<MySqlRow>, Box<dyn std::error::Error>>
@@ -21,7 +20,7 @@ impl TableSecurityExchangeTicker
 		let existing_rows = sqlx::query("SELECT * FROM security_exchange_ticker WHERE security_cik = ?").bind(
 			security_cik
 		).fetch_all(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(existing_rows)
@@ -46,7 +45,7 @@ impl TableSecurityExchangeTicker
 		).bind(
 			ticker
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
@@ -58,7 +57,7 @@ impl TableSecurityExchangeTicker
 		sqlx::query("DELETE FROM security_exchange_ticker WHERE exchange = ? AND ticker = ?").bind(exchange).bind(
 			ticker
 		).execute(
-			self.db_connection.pool()
+			&self.db
 		).await?;
 
 		Ok(())
