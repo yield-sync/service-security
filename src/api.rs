@@ -448,8 +448,6 @@ mod tests
 
 		let db_connection: DatabaseConnection = DatabaseConnection::new().await.unwrap();
 
-		db_connection.prepare().await.unwrap();
-
 		db_connection.pool().clone()
 	}
 
@@ -642,8 +640,6 @@ mod tests
 		dotenvy::dotenv().ok();
 
 		let db_connection: DatabaseConnection = DatabaseConnection::new().await.unwrap();
-
-		db_connection.prepare().await.unwrap();
 
 		let db: &MySqlPool = db_connection.pool();
 

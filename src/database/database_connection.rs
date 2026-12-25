@@ -31,15 +31,9 @@ impl DatabaseConnection
 
 		log_info!("Database connection established");
 
-		Ok(Self { pool })
-	}
+		database_schema::prepare(&pool).await?;
 
-	/**
-	* Creates this service's tables, seeds and views. See database_schema::prepare.
-	*/
-	pub async fn prepare(&self) -> Result<(), Box<dyn std::error::Error>>
-	{
-		database_schema::prepare(&self.pool).await
+		Ok(Self { pool })
 	}
 
 	pub async fn close(&self) -> Result<(), Box<dyn std::error::Error>>

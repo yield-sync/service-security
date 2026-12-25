@@ -219,8 +219,6 @@ mod tests
 
 		let db_connection = Arc::new(DatabaseConnection::new().await.unwrap());
 
-		db_connection.prepare().await.unwrap();
-
 		sqlx::query("DELETE FROM asset WHERE security_cik = ?").bind(cik).execute(db_connection.pool()).await.unwrap();
 
 		let asset_id: i32 = sqlx::query(

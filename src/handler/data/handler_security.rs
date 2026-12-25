@@ -206,8 +206,6 @@ mod tests
 
 		let db_connection = Arc::new(DatabaseConnection::new().await.unwrap());
 
-		db_connection.prepare().await.unwrap();
-
 		db_connection
 	}
 
