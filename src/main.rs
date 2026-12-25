@@ -81,8 +81,6 @@ async fn main() -> AppResult<()>
 
 	let db_connection = Arc::new(DatabaseConnection::new().await?);
 
-	db_connection.prepare().await?;
-
 	if let Some((service_key, listener)) = lookup_api
 	{
 		let service_asset: HandlerApiServiceAsset = HandlerApiServiceAsset::new(
