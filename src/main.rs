@@ -20,6 +20,7 @@ use tokio::time::sleep;
 use crate::api::ApiState;
 use crate::database::database_connection::DatabaseConnection;
 use crate::handler::api::handler_api_service_asset::HandlerApiServiceAsset;
+use crate::handler::data::handler_security_estimated_earnings::HandlerSecurityEstimatedEarnings;
 use crate::handler::{ HandlerDatabaseSecuritySynchronizer, HandlerTime };
 
 type AppResult<T> = Result<T, Box<dyn Error>>;
@@ -36,6 +37,10 @@ struct Args
 	/// Run a single synchronization and exit (for cron / systemd timers)
 	#[arg(long)]
 	once: bool,
+
+	/// Fetch only the earnings estimates for the securities already in the database, then exit
+	#[arg(long, conflicts_with_all = ["once", "skip_run_immediately"])]
+	estimates_only: bool,
 }
 
 
@@ -49,8 +54,8 @@ async fn main() -> AppResult<()>
 
 	log_info!("service-security starting up at {}", Local::now().format("%Y-%m-%d %H:%M:%S"));
 
-	// --once only syncs, so it serves no API and needs no key or port
-	let lookup_api: Option<(String, TcpListener)> = match args.once
+	// --once and --estimates-only only sync, so they serve no API and need no key or port
+	let lookup_api: Option<(String, TcpListener)> = match args.once || args.estimates_only
 	{
 		true => None,
 		false =>
@@ -80,6 +85,19 @@ async fn main() -> AppResult<()>
 	};
 
 	let db_connection = Arc::new(DatabaseConnection::new().await?);
+
+	if args.estimates_only
+	{
+		let result = HandlerSecurityEstimatedEarnings::new(
+			db_connection.clone(),
+			env::var("API__MASSIVE__KEY").ok(),
+			env::var("API__FMP__KEY").ok(),
+		).synchronize().await;
+
+		db_connection.pool().close().await;
+
+		return result;
+	}
 
 	if let Some((service_key, listener)) = lookup_api
 	{
@@ -165,5 +183,21 @@ async fn run(args: &Args, handler_database_security_synchronizer: &HandlerDataba
 			Ok(_) => log_info!("Scheduled synchronization completed"),
 			Err(e) => log_error!("Scheduled synchronization failed: {} (will retry at next 4am)", e),
 		}
+	}
+}
+
+
+#[cfg(test)]
+mod tests
+{
+	use super::*;
+
+
+	#[test]
+	fn estimates_only_cannot_be_combined_with_the_other_run_flags()
+	{
+		assert!(Args::try_parse_from(["service-security", "--estimates-only"]).unwrap().estimates_only);
+		assert!(Args::try_parse_from(["service-security", "--estimates-only", "--once"]).is_err());
+		assert!(Args::try_parse_from(["service-security", "--estimates-only", "--skip-run-immediately"]).is_err());
 	}
 }
