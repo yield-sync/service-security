@@ -44,6 +44,17 @@ The call is safe to repeat: the same CIK always gets the same asset.
 When the API shows a stock, it gets the stock's name, sector and industry from service-asset (`POST /asset/batch`). It
 never reads the `asset` table.
 
+## Earnings estimates
+
+After each sync, estimated EPS and revenue (2 years back, 120 days ahead) are saved to
+`security_estimated_earnings_and_revenue`:
+
+1. From Massive, if `API__MASSIVE__KEY` is set (needs the Benzinga Earnings add-on).
+2. From FMP, if `API__FMP__KEY` is set and Massive has no key, fails or returns nothing.
+3. With neither key, this step is skipped.
+
+An estimate is dated by the period it covers once that 10-Q or 10-K is in, and by its announcement date until then.
+
 ## API
 
 The API starts with the service and keeps answering while a sync runs. It doesn't start with `--once`.
