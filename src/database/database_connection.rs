@@ -1,10 +1,12 @@
+use std::env;
 use std::str::FromStr;
+use std::time::Duration;
 
-use sqlx::mysql::MySqlConnectOptions;
+use sqlx::mysql::{ MySqlConnectOptions, MySqlPoolOptions };
 use sqlx::MySqlPool;
 
 use crate::database_schema;
-use crate::{ log_info };
+use crate::log_info;
 
 
 pub struct DatabaseConnection
@@ -17,7 +19,7 @@ impl DatabaseConnection
 {
 	pub async fn new() -> Result<Self, Box<dyn std::error::Error>>
 	{
-		let database_url = std::env::var("APP__DATABASE__URL").map_err(
+		let database_url: String = env::var("APP__DATABASE__URL").map_err(
 			|_| "APP__DATABASE__URL environment variable not set"
 		)?;
 
@@ -27,22 +29,17 @@ impl DatabaseConnection
 
 		database_schema::create_database(&options).await?;
 
-		let pool = MySqlPool::connect_with(options).await?;
+		let pool: MySqlPool = MySqlPoolOptions::new().max_connections(5).acquire_timeout(
+			Duration::from_secs(10)
+		).connect_with(
+			options
+		).await?;
 
 		log_info!("Database connection established");
 
 		database_schema::prepare(&pool).await?;
 
 		Ok(Self { pool })
-	}
-
-	pub async fn close(&self) -> Result<(), Box<dyn std::error::Error>>
-	{
-		log_info!("Closing connection to Database..");
-
-		self.pool.close().await;
-
-		Ok(())
 	}
 
 	pub fn pool(&self) -> &MySqlPool

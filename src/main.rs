@@ -110,11 +110,8 @@ async fn main() -> AppResult<()>
 		log_error!("Fatal error: {}", e);
 	}
 
-	// Cleanup happens exactly once, and a close failure never masks the original error
-	if let Err(e) = db_connection.close().await
-	{
-		log_error!("Failed to close database connection: {}", e);
-	}
+	// Cleanup happens exactly once, after a failed run too
+	db_connection.pool().close().await;
 
 	result
 }
