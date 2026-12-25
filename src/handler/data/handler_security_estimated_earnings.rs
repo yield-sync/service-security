@@ -143,11 +143,12 @@ impl HandlerSecurityEstimatedEarnings
 
 			log_info!("Getting earnings estimates from FMP");
 
-			let mut window_from: NaiveDate = from;
+			// Newest first, so a plan with limited history gets everything it can before the first refusal
+			let mut window_to: NaiveDate = to;
 
-			while window_from <= to
+			while window_to >= from
 			{
-				let window_to: NaiveDate = to.min(window_from + Days::new(FMP_WINDOW_DAYS - 1));
+				let window_from: NaiveDate = from.max(window_to - Days::new(FMP_WINDOW_DAYS - 1));
 
 				let response: Result<Vec<Estimate>, reqwest::Error> = async
 				{
@@ -176,8 +177,10 @@ impl HandlerSecurityEstimatedEarnings
 						// without_url: the URL holds the API key
 						log_error!("FMP request for {} to {} failed: {}", window_from, window_to, e.without_url());
 
-						// A bad key or a used up limit fails every later request too
-						if matches!(
+						// A bad key, a used up limit or history older than the plan allows fails every later request too
+						let too_old: bool = status == Some(StatusCode::PAYMENT_REQUIRED) && window_to < today;
+
+						if too_old || matches!(
 							status,
 							Some(StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS)
 						)
@@ -187,7 +190,7 @@ impl HandlerSecurityEstimatedEarnings
 					}
 				}
 
-				window_from = window_to + Days::new(1);
+				window_to = window_from - Days::new(1);
 			}
 		}
 
@@ -507,10 +510,10 @@ mod tests
 
 		// (status of the failing requests, expected requests, whether the new estimate is saved)
 		for (status, expected_requests, saved_new) in [
-			(StatusCode::PAYMENT_REQUIRED, 171, true),
+			(StatusCode::PAYMENT_REQUIRED, 28, true),
 			(StatusCode::INTERNAL_SERVER_ERROR, 171, true),
-			(StatusCode::UNAUTHORIZED, 1, false),
-			(StatusCode::TOO_MANY_REQUESTS, 1, false),
+			(StatusCode::UNAUTHORIZED, 28, true),
+			(StatusCode::TOO_MANY_REQUESTS, 28, true),
 		]
 		{
 			let db_connection: Arc<DatabaseConnection> = seed(period_end).await;
