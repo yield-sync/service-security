@@ -107,6 +107,8 @@ pub struct Earnings
 	pub eps_actual: Option<Decimal>,
 	pub revenue_estimated: Option<i64>,
 	pub revenue_actual: Option<Decimal>,
+	/// Negative for a loss
+	pub net_income_actual: Option<Decimal>,
 	pub accession_number: Option<String>,
 }
 
@@ -170,6 +172,7 @@ struct ActualRow
 	accession_number: String,
 	actual_eps: Option<Decimal>,
 	actual_revenue: Option<Decimal>,
+	actual_net_income: Option<Decimal>,
 }
 
 
@@ -478,6 +481,7 @@ fn merge(estimates: Vec<EstimateRow>, actuals: Vec<ActualRow>, limit: usize) -> 
 
 		entry.eps_actual = entry.eps_actual.or(row.actual_eps);
 		entry.revenue_actual = entry.revenue_actual.or(row.actual_revenue);
+		entry.net_income_actual = entry.net_income_actual.or(row.actual_net_income);
 	}
 
 	by_date.into_values().rev().take(limit).collect()
@@ -509,13 +513,19 @@ pub async fn earnings_by_cik(db: &MySqlPool, cik: &str, limit: u32) -> Result<Ve
 				f.report_date,
 				f.accession_number,
 				eps.earnings_per_share AS actual_eps,
-				COALESCE(rev.excluding_assessed_tax, rev.including_assessed_tax) AS actual_revenue
+				COALESCE(rev.excluding_assessed_tax, rev.including_assessed_tax) AS actual_revenue,
+				ni.net_income AS actual_net_income
 			FROM filing f
 			LEFT JOIN filing_earnings_per_share_basic eps ON eps.filing_accession_number = f.accession_number
 			LEFT JOIN filing_revenue_from_contract_with_customer rev ON rev.filing_accession_number = f.accession_number
+			LEFT JOIN filing_net_income ni ON ni.filing_accession_number = f.accession_number
 			WHERE f.security_cik = ?
 			AND f.report_date IS NOT NULL
-			AND (eps.earnings_per_share IS NOT NULL OR rev.filing_accession_number IS NOT NULL)
+			AND (
+				eps.earnings_per_share IS NOT NULL
+				OR rev.filing_accession_number IS NOT NULL
+				OR ni.net_income IS NOT NULL
+			)
 			ORDER BY f.report_date DESC, f.accession_number DESC
 			LIMIT ?
 		"#
@@ -557,6 +567,7 @@ mod tests
 			accession_number: accession.into(),
 			actual_eps: eps,
 			actual_revenue: revenue,
+			actual_net_income: None,
 		}
 	}
 
