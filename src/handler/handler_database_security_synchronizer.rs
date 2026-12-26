@@ -16,6 +16,7 @@ use crate::handler::data::handler_filing_assets::HandlerFilingAssets;
 use crate::handler::data::handler_filing_earnings_per_share_basic::HandlerFilingEarningsPerShareBasic;
 use crate::handler::data::handler_filing_liabilities::HandlerFilingLiabilities;
 use crate::handler::data::handler_filing_net_income::HandlerFilingNetIncome;
+use crate::handler::data::handler_filing_operating_cash_flow::HandlerFilingOperatingCashFlow;
 use crate::handler::data::handler_filing_revenue_from_contract_with_customer::{
 	HandlerFilingRevenueFromContractWithCustomer,
 };
@@ -39,6 +40,7 @@ pub struct HandlerDatabaseSecuritySynchronizer
 	h_filing_earnings_per_share_basic: HandlerFilingEarningsPerShareBasic,
 	h_filing_liabilities: HandlerFilingLiabilities,
 	h_filing_net_income: HandlerFilingNetIncome,
+	h_filing_operating_cash_flow: HandlerFilingOperatingCashFlow,
 	h_filing_revenue_from_contract_with_customer: HandlerFilingRevenueFromContractWithCustomer,
 	h_sec_submission_file_hash: HandlerSecSubmissionFileHash,
 	h_security: HandlerSecurity,
@@ -80,6 +82,7 @@ impl HandlerDatabaseSecuritySynchronizer
 				h_filing_earnings_per_share_basic: HandlerFilingEarningsPerShareBasic::new(db_connection.clone()),
 				h_filing_liabilities: HandlerFilingLiabilities::new(db_connection.clone()),
 				h_filing_net_income: HandlerFilingNetIncome::new(db_connection.clone()),
+				h_filing_operating_cash_flow: HandlerFilingOperatingCashFlow::new(db_connection.clone()),
 				h_filing_revenue_from_contract_with_customer: HandlerFilingRevenueFromContractWithCustomer::new(
 					db_connection.clone()
 				),
@@ -261,7 +264,7 @@ impl HandlerDatabaseSecuritySynchronizer
 				log_error!("Failed to synchronize filing_entity_common_stock_shares_outstanding: {}", e);
 			}
 
-			// Liabilities, EPS, net income and revenue only reference filings already stored, so they never trip the foreign key
+			// Liabilities and income or cash flow values only reference stored filings, so they never trip the foreign key
 			let known_accession_numbers: HashSet<String> = self.t_filing.read_accession_numbers(
 				&submissions_data.cik
 			).await?;
@@ -288,6 +291,14 @@ impl HandlerDatabaseSecuritySynchronizer
 			).await
 			{
 				log_error!("Failed to synchronize filing_net_income: {}", e);
+			}
+
+			if let Err(e) = self.h_filing_operating_cash_flow.synchronize(
+				&companyfacts.operating_cash_flow,
+				&known_accession_numbers,
+			).await
+			{
+				log_error!("Failed to synchronize filing_operating_cash_flow: {}", e);
 			}
 
 			if let Err(e) = self.h_filing_revenue_from_contract_with_customer.synchronize(

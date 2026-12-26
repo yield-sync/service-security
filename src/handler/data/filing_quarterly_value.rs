@@ -115,6 +115,72 @@ pub fn quarterly_value_per_filing(facts: &[DurationFact]) -> HashMap<String, f64
 	values
 }
 
+/**
+* The quarterly value of each filing for a concept reported year to date, like the cash flow statement: a Q2 10-Q
+* reports six months, a Q3 10-Q nine and a 10-K the whole year.
+*
+* A filing's own period is the latest `end` among its facts, and its year-to-date value is the shortest fact ending
+* there (a longer one is a trailing twelve months). A quarter-length one (Q1) is used as is. Otherwise the quarter is
+* that value minus the one with the same start that ends a quarter earlier. When that one is unknown, the filing gets
+* no value rather than a multi-quarter one.
+*
+* @returns filing accession number -> quarterly value
+*/
+pub fn quarterly_value_from_year_to_date(facts: &[DurationFact]) -> HashMap<String, f64>
+{
+	let mut by_filing: BTreeMap<&str, Vec<&DurationFact>> = BTreeMap::new();
+
+	for fact in facts
+	{
+		by_filing.entry(fact.filing_accession_number.as_str()).or_default().push(fact);
+	}
+
+	let mut own_periods: Vec<&DurationFact> = Vec::new();
+
+	for filing_facts in by_filing.values()
+	{
+		let Some(period_end) = filing_facts.iter().map(|f| f.end).max() else
+		{
+			continue;
+		};
+
+		let shortest = filing_facts.iter().filter(|f| f.end == period_end).min_by_key(|f| days(f));
+
+		if let Some(fact) = shortest
+		{
+			own_periods.push(fact);
+		}
+	}
+
+	let mut values: HashMap<String, f64> = HashMap::new();
+
+	for fact in &own_periods
+	{
+		if is_quarter(fact)
+		{
+			values.insert(fact.filing_accession_number.clone(), fact.val);
+
+			continue;
+		}
+
+		let is_previous = |other: &&DurationFact|
+		{
+			(other.start - fact.start).num_days().abs() <= YEAR_START_SLACK_DAYS
+				&& QUARTER_DAYS.contains(&(fact.end - other.end).num_days())
+		};
+
+		// The earlier filing's own value wins over a comparative repeated in a later one
+		let previous = own_periods.iter().copied().find(is_previous).or_else(|| facts.iter().find(is_previous));
+
+		if let Some(previous) = previous
+		{
+			values.insert(fact.filing_accession_number.clone(), fact.val - previous.val);
+		}
+	}
+
+	values
+}
+
 
 #[cfg(test)]
 mod tests
@@ -212,6 +278,40 @@ mod tests
 
 		assert_eq!(values.get("fy"), Some(&13.0));
 		assert_eq!(values.get("q2-2025"), Some(&15.0));
+	}
+
+	/// Cash flow as filed: every 10-Q and the 10-K report the year so far
+	fn year_to_date() -> Vec<DurationFact>
+	{
+		vec![
+			fact("q1", "2024-01-01", "2024-03-31", 10.0),
+			fact("q2", "2024-01-01", "2024-06-30", 25.0),
+			fact("q2", "2023-01-01", "2023-06-30", 18.0),
+			fact("q3", "2024-01-01", "2024-09-30", 20.0),
+			fact("fy", "2024-01-01", "2024-12-31", 50.0),
+			// A trailing twelve months next to the year to date
+			fact("q3", "2023-10-01", "2024-09-30", 99.0),
+		]
+	}
+
+	#[test]
+	fn year_to_date_values_become_quarters()
+	{
+		let values = quarterly_value_from_year_to_date(&year_to_date());
+
+		assert_eq!(values.get("q1"), Some(&10.0));
+		assert_eq!(values.get("q2"), Some(&15.0));
+		assert_eq!(values.get("q3"), Some(&-5.0));
+		assert_eq!(values.get("fy"), Some(&30.0));
+	}
+
+	#[test]
+	fn year_to_date_without_the_quarter_before_gets_no_value()
+	{
+		let values = quarterly_value_from_year_to_date(&without_filing(year_to_date(), "q2"));
+
+		assert_eq!(values.get("q3"), None);
+		assert_eq!(values.get("fy"), Some(&30.0));
 	}
 
 	#[test]

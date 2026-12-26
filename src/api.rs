@@ -427,6 +427,8 @@ mod tests
 		// The first filing has only net income (a loss), so it must still be listed
 		sqlx::query("INSERT INTO filing_net_income VALUES ('9999961-25-000001', -5000)").execute(db).await.unwrap();
 
+		sqlx::query("INSERT INTO filing_operating_cash_flow VALUES ('9999961-25-000002', -700)").execute(db).await.unwrap();
+
 		sqlx::query("INSERT INTO filing_earnings_per_share_basic VALUES ('9999961-25-000002', 1.57)").execute(
 			db
 		).await.unwrap();
@@ -507,6 +509,7 @@ mod tests
 		);
 		assert_eq!(earnings[1]["eps_estimated"], 1.43);
 		assert_eq!(earnings[1]["eps_actual"], 1.57);
+		assert_eq!(earnings[1]["operating_cash_flow_actual"], -700.0);
 		assert_eq!(earnings[1]["accession_number"], "9999961-25-000002");
 		assert_eq!(earnings[2]["net_income_actual"], -5000.0, "a quarter with only net income is listed");
 

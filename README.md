@@ -84,7 +84,7 @@ matches with or without leading zeros. 400 if it isn't numeric, 404 if there's n
 		"updated_at": "2026-12-20T21:04:00Z"
 	},
 	"earnings": [
-		{ "report_date": "2025-06-28", "eps_estimated": 1.43, "eps_actual": 1.57, "revenue_estimated": 89000000000, "revenue_actual": 94036000000, "net_income_actual": 23434000000, "accession_number": "0000320193-25-000002" }
+		{ "report_date": "2025-06-28", "eps_estimated": 1.43, "eps_actual": 1.57, "revenue_estimated": 89000000000, "revenue_actual": 94036000000, "net_income_actual": 23434000000, "operating_cash_flow_actual": 27867000000, "accession_number": "0000320193-25-000002" }
 	]
 }
 ```
