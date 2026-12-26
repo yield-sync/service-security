@@ -277,6 +277,13 @@ impl HandlerFileCompanyfactsZip
 			"USD",
 		);
 
+		let operating_cash_flow: Vec<DurationFact> = Self::extract_duration_facts(
+			&json_submission,
+			"us-gaap",
+			"NetCashProvidedByUsedInOperatingActivities",
+			"USD",
+		);
+
 		let revenue_excluding_assessed_tax: Vec<DurationFact> = Self::extract_duration_facts(
 			&json_submission,
 			"us-gaap",
@@ -299,6 +306,7 @@ impl HandlerFileCompanyfactsZip
 				liabilities,
 				earnings_per_share_basic,
 				net_income,
+				operating_cash_flow,
 				revenue_excluding_assessed_tax,
 				revenue_including_assessed_tax,
 			}
