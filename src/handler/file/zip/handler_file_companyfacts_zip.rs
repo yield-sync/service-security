@@ -270,6 +270,13 @@ impl HandlerFileCompanyfactsZip
 			"USD/shares",
 		);
 
+		let net_income: Vec<DurationFact> = Self::extract_duration_facts(
+			&json_submission,
+			"us-gaap",
+			"NetIncomeLoss",
+			"USD",
+		);
+
 		let revenue_excluding_assessed_tax: Vec<DurationFact> = Self::extract_duration_facts(
 			&json_submission,
 			"us-gaap",
@@ -291,6 +298,7 @@ impl HandlerFileCompanyfactsZip
 				entity_common_stock_shares_outstanding,
 				liabilities,
 				earnings_per_share_basic,
+				net_income,
 				revenue_excluding_assessed_tax,
 				revenue_including_assessed_tax,
 			}
@@ -300,5 +308,44 @@ impl HandlerFileCompanyfactsZip
 	pub fn file_exists(&mut self, file_name: &str) -> bool
 	{
 		self.archive.by_name(file_name).is_ok()
+	}
+}
+
+
+#[cfg(test)]
+mod tests
+{
+	use std::io::Write;
+
+	use zip::write::FileOptions;
+	use zip::ZipWriter;
+
+	use super::*;
+
+
+	#[test]
+	fn extract_data_reads_net_income()
+	{
+		let path: PathBuf = std::env::temp_dir().join(format!("companyfacts_net_income_{}.zip", std::process::id()));
+
+		let mut writer: ZipWriter<File> = ZipWriter::new(File::create(&path).unwrap());
+
+		writer.start_file("CIK0000000001.json", FileOptions::default()).unwrap();
+		writer.write_all(
+			br#"{"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": [
+				{"accn": "a", "start": "2025-01-01", "end": "2025-03-31", "val": -1250000}
+			]}}}}}"#
+		).unwrap();
+		writer.finish().unwrap();
+
+		let companyfacts: Companyfacts = HandlerFileCompanyfactsZip::new(path.clone()).unwrap().extract_data(
+			"CIK0000000001.json"
+		).unwrap();
+
+		std::fs::remove_file(&path).unwrap();
+
+		assert_eq!(companyfacts.net_income.len(), 1);
+		assert_eq!(companyfacts.net_income[0].filing_accession_number, "a");
+		assert_eq!(companyfacts.net_income[0].val, -1250000.0, "a loss stays negative");
 	}
 }
