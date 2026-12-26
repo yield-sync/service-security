@@ -424,6 +424,9 @@ mod tests
 			db
 		).await.unwrap();
 
+		// The first filing has only net income (a loss), so it must still be listed
+		sqlx::query("INSERT INTO filing_net_income VALUES ('9999961-25-000001', -5000)").execute(db).await.unwrap();
+
 		sqlx::query("INSERT INTO filing_earnings_per_share_basic VALUES ('9999961-25-000002', 1.57)").execute(
 			db
 		).await.unwrap();
@@ -499,12 +502,13 @@ mod tests
 
 		assert_eq!(
 			earnings.iter().map(|e| e["report_date"].as_str().unwrap()).collect::<Vec<&str>>(),
-			["2025-10-30", "2025-06-28"],
+			["2025-10-30", "2025-06-28", "2025-03-29"],
 			"estimates merged with filings, newest first",
 		);
 		assert_eq!(earnings[1]["eps_estimated"], 1.43);
 		assert_eq!(earnings[1]["eps_actual"], 1.57);
 		assert_eq!(earnings[1]["accession_number"], "9999961-25-000002");
+		assert_eq!(earnings[2]["net_income_actual"], -5000.0, "a quarter with only net income is listed");
 
 		let (status, body) = get(state.clone(), "/security/ticker/zztc.b", Some(KEY)).await;
 
