@@ -315,6 +315,20 @@ static M0002_MOVE_SEC_PROFILE_TO_SECURITY_PROFILE: &[&str] = &[
 	"#,
 ];
 
+static M0003_FILING_NET_INCOME: &[&str] = &[
+	r#"
+		CREATE TABLE IF NOT EXISTS filing_net_income (
+			filing_accession_number VARCHAR(20) NOT NULL PRIMARY KEY,
+			FOREIGN KEY (filing_accession_number) REFERENCES filing(
+				accession_number
+			) ON DELETE CASCADE,
+
+			-- Negative for a loss
+			net_income DECIMAL(20,2) NOT NULL
+		);
+	"#,
+];
+
 /**
 * Numbered migrations for the tables this service owns. Each runs once and is recorded in
 * service_security_schema_migration. Never edit one that has been deployed; add a new one instead.
@@ -322,4 +336,5 @@ static M0002_MOVE_SEC_PROFILE_TO_SECURITY_PROFILE: &[&str] = &[
 pub static MIGRATIONS: &[(&str, &[&str])] = &[
 	("0001_initial_tables", M0001_INITIAL_TABLES),
 	("0002_move_sec_profile_to_security_profile", M0002_MOVE_SEC_PROFILE_TO_SECURITY_PROFILE),
+	("0003_filing_net_income", M0003_FILING_NET_INCOME),
 ];

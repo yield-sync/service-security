@@ -23,6 +23,7 @@ pub static SEED: &[&str] = &[
 				'shares'
 			),
 			('filing_earnings_per_share_basic', 'earnings_per_share', 'us-gaap', 'EarningsPerShareBasic', 'USD/shares'),
+			('filing_net_income', 'net_income', 'us-gaap', 'NetIncomeLoss', 'USD'),
 			(
 				'filing_revenue_from_contract_with_customer',
 				'excluding_assessed_tax',

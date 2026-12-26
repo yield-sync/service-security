@@ -2,6 +2,7 @@ pub mod database_connection;
 pub mod table_filing_assets;
 pub mod table_filing_earnings_per_share_basic;
 pub mod table_filing_liabilities;
+pub mod table_filing_net_income;
 pub mod table_filing_revenue_from_contract_with_customer;
 pub mod table_filing_common_stock_shares_outstanding;
 pub mod table_filing_entity_common_stock_shares_outstanding;

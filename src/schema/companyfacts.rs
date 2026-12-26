@@ -63,6 +63,8 @@ pub struct Companyfacts
 	pub liabilities: Vec<Liabilities>,
 	/// us-gaap:EarningsPerShareBasic (USD/shares)
 	pub earnings_per_share_basic: Vec<DurationFact>,
+	/// us-gaap:NetIncomeLoss (USD)
+	pub net_income: Vec<DurationFact>,
 	/// us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax (USD)
 	pub revenue_excluding_assessed_tax: Vec<DurationFact>,
 	/// us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax (USD)
