@@ -24,7 +24,7 @@ The code that actually creates each service's tables is its migrations file.
 These tables and seed data, created by this service on start by `database_schema::prepare`
 (`src/database_schema/mod.rs`). Migrations are recorded in `service_security_schema_migration`.
 
-- `security`, `security_exchange_ticker`, `security_estimated_earnings_and_revenue`
+- `security`, `security_profile`, `security_exchange_ticker`, `security_estimated_earnings_and_revenue`
 - `filing` and the `filing_*` value tables, `sec_filing_info` (seeded on every start), `sec_submission_file_hash`
 
 ```
@@ -76,11 +76,10 @@ matches with or without leading zeros. 400 if it isn't numeric, 404 if there's n
 	"stock": {
 		"asset_id": 1, "cik": "320193", "name": "Apple Inc.", "sector": "Technology", "industry": "Consumer Electronics",
 		"symbol": "AAPL", "exchange": "Nasdaq", "tickers": [{ "ticker": "AAPL", "exchange": "Nasdaq" }],
-		"sic": "3571", "ein": null, "entity_type": "operating", "ipo_date": null, "ceo": null, "full_time_employees": 0,
+		"sic": "3571", "ein": null, "entity_type": "operating", "ipo_date": null, "ceo": null, "full_time_employees": null,
 		"website": "apple.com", "phone": "408-996-1010", "description": "Phones",
 		"business_address": { "street1": "One Apple Park Way", "street2": null, "city": "Cupertino", "state": "CA", "zip": "95014", "country": "US" },
 		"mailing_address": { "street1": null, "street2": null, "city": null, "state": null, "zip": null, "country": null },
-		"price_on_refresh": 254.49,
 		"latest_facts": { "shares_outstanding": { "value": 14840390000, "period_end": "2025-07-18", "accession_number": "0000320193-25-000002" }, "assets": null, "liabilities": null },
 		"updated_at": "2026-12-20T21:04:00Z"
 	},
@@ -115,13 +114,13 @@ out, duplicates come back once):
 
 ```json
 [
-	{ "cik": "320193", "ticker": "AAPL", "exchange": "Nasdaq", "price": 254.49 },
-	{ "cik": "789019", "ticker": "MSFT", "exchange": "Nasdaq", "price": 483.16 }
+	{ "cik": "320193", "ticker": "AAPL", "exchange": "Nasdaq" },
+	{ "cik": "789019", "ticker": "MSFT", "exchange": "Nasdaq" }
 ]
 ```
 
 `ticker` is the security's main ticker: a company with several (BRK-A, BRK-B) gets the first by ticker, then exchange.
-`ticker` and `exchange` are null if it has none. `price` is `price_on_refresh`. 400 if there are more than 500 CIKs.
+`ticker` and `exchange` are null if it has none. 400 if there are more than 500 CIKs.
 
 ## Deploy order
 

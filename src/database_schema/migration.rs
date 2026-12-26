@@ -329,6 +329,36 @@ static M0003_FILING_NET_INCOME: &[&str] = &[
 	"#,
 ];
 
+static M0004_MOVE_COMPANY_INFO_TO_SECURITY_PROFILE: &[&str] = &[
+	r#"
+		ALTER TABLE security_profile
+			ADD COLUMN ceo VARCHAR(255) NULL DEFAULT NULL,
+			ADD COLUMN full_time_employees INT NULL DEFAULT NULL,
+			ADD COLUMN ipo_date DATE NULL DEFAULT NULL
+		;
+	"#,
+	// Keep any values already stored. 0 employees meant unknown.
+	r#"
+		INSERT INTO security_profile (security_cik, ceo, full_time_employees, ipo_date)
+		SELECT cik, ceo, NULLIF(full_time_employees, 0), ipo_date
+		FROM security
+		WHERE ceo IS NOT NULL OR full_time_employees <> 0 OR ipo_date IS NOT NULL
+		ON DUPLICATE KEY UPDATE
+			ceo = VALUES(ceo),
+			full_time_employees = VALUES(full_time_employees),
+			ipo_date = VALUES(ipo_date)
+		;
+	"#,
+	r#"
+		ALTER TABLE security
+			DROP COLUMN ceo,
+			DROP COLUMN full_time_employees,
+			DROP COLUMN ipo_date,
+			DROP COLUMN price_on_refresh
+		;
+	"#,
+];
+
 /**
 * Numbered migrations for the tables this service owns. Each runs once and is recorded in
 * service_security_schema_migration. Never edit one that has been deployed; add a new one instead.
@@ -337,4 +367,5 @@ pub static MIGRATIONS: &[(&str, &[&str])] = &[
 	("0001_initial_tables", M0001_INITIAL_TABLES),
 	("0002_move_sec_profile_to_security_profile", M0002_MOVE_SEC_PROFILE_TO_SECURITY_PROFILE),
 	("0003_filing_net_income", M0003_FILING_NET_INCOME),
+	("0004_move_company_info_to_security_profile", M0004_MOVE_COMPANY_INFO_TO_SECURITY_PROFILE),
 ];

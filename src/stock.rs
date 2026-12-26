@@ -69,15 +69,13 @@ pub struct Stock
 	pub ipo_date: Option<NaiveDate>,
 
 	pub ceo: Option<String>,
-	pub full_time_employees: i32,
+	pub full_time_employees: Option<i32>,
 	pub website: Option<String>,
 	pub phone: Option<String>,
 	pub description: Option<String>,
 
 	pub business_address: Address,
 	pub mailing_address: Address,
-
-	pub price_on_refresh: Decimal,
 
 	pub latest_facts: LatestFacts,
 
@@ -122,7 +120,7 @@ struct StockRow
 	entity_type: Option<String>,
 	ipo_date: Option<NaiveDate>,
 	ceo: Option<String>,
-	full_time_employees: i32,
+	full_time_employees: Option<i32>,
 	website: Option<String>,
 	phone: Option<String>,
 	description: Option<String>,
@@ -138,7 +136,6 @@ struct StockRow
 	mailing_state: Option<String>,
 	mailing_country: Option<String>,
 	mailing_zip: Option<String>,
-	price_on_refresh: Decimal,
 }
 
 #[derive(Debug, FromRow)]
@@ -252,13 +249,12 @@ pub async fn select_by_cik(
 	let row: Option<StockRow> = sqlx::query_as::<_, StockRow>(
 		r#"
 			SELECT
-				s.asset_id, s.cik, sp.sic, sp.ein, sp.entity_type, s.ipo_date, s.ceo, s.full_time_employees, sp.website,
+				s.asset_id, s.cik, sp.sic, sp.ein, sp.entity_type, sp.ipo_date, sp.ceo, sp.full_time_employees, sp.website,
 				sp.phone, sp.description,
 				sp.business_street1, sp.business_street2, sp.business_city, sp.business_state, sp.business_country,
 				sp.business_zip,
 				sp.mailing_street1, sp.mailing_street2, sp.mailing_city, sp.mailing_state, sp.mailing_country,
-				sp.mailing_zip,
-				s.price_on_refresh
+				sp.mailing_zip
 			FROM security s
 			LEFT JOIN security_profile sp ON sp.security_cik = s.cik
 			WHERE s.cik IN (?, ?)
@@ -358,7 +354,6 @@ pub async fn select_by_cik(
 					zip: row.mailing_zip,
 					country: row.mailing_country,
 				},
-				price_on_refresh: row.price_on_refresh,
 				latest_facts,
 				updated_at: asset.updated_at,
 			}

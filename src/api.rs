@@ -64,8 +64,6 @@ struct SecurityDetail
 	/// The security's main ticker (first by ticker, then exchange); null if it has none
 	ticker: Option<String>,
 	exchange: Option<String>,
-
-	price: f64,
 }
 
 fn authorize(state: &ApiState, headers: &HeaderMap) -> Result<(), (StatusCode, String)>
@@ -83,7 +81,7 @@ fn authorize(state: &ApiState, headers: &HeaderMap) -> Result<(), (StatusCode, S
 }
 
 /**
-* The main ticker, exchange and price of every security in `ciks`, so service-portfolio can show a whole portfolio with
+* The main ticker and exchange of every security in `ciks`, so service-portfolio can show a whole portfolio with
 * one call. CIKs this service doesn't have are left out. Duplicates come back once.
 *
 * @dev A security can have several tickers (BRK-A, BRK-B). The main one is the first by ticker then exchange, so each
@@ -118,8 +116,7 @@ async fn get_security_batch(
 			SELECT
 				s.cik,
 				main_ticker.ticker,
-				main_ticker.exchange,
-				CAST(s.price_on_refresh AS DOUBLE) AS price
+				main_ticker.exchange
 			FROM security s
 			LEFT JOIN (
 				SELECT
@@ -392,7 +389,7 @@ mod tests
 				db
 			).await.unwrap().last_insert_id();
 
-			sqlx::query("INSERT INTO security (asset_id, cik, price_on_refresh) VALUES (?, ?, 10)").bind(asset_id).bind(
+			sqlx::query("INSERT INTO security (asset_id, cik) VALUES (?, ?)").bind(asset_id).bind(
 				cik
 			).execute(
 				db
@@ -496,7 +493,6 @@ mod tests
 		assert_eq!(stock["exchange"], "Nasdaq");
 		assert_eq!(stock["sic"], "3571");
 		assert_eq!(stock["business_address"]["city"], "Cupertino");
-		assert_eq!(stock["price_on_refresh"], 10.0);
 		assert!(stock["updated_at"].as_str().unwrap().ends_with('Z'));
 
 		let earnings: &Vec<serde_json::Value> = response["earnings"].as_array().unwrap();
@@ -635,7 +631,7 @@ mod tests
 	*/
 	#[tokio::test]
 	#[ignore]
-	async fn batch_returns_main_ticker_and_price_for_known_ciks_only()
+	async fn batch_returns_main_ticker_for_known_ciks_only()
 	{
 		dotenvy::dotenv().ok();
 
@@ -660,7 +656,7 @@ mod tests
 				db
 			).await.unwrap().last_insert_id();
 
-			sqlx::query("INSERT INTO security (asset_id, cik, price_on_refresh) VALUES (?, ?, 12.5)").bind(
+			sqlx::query("INSERT INTO security (asset_id, cik) VALUES (?, ?)").bind(
 				asset_id
 			).bind(
 				cik
@@ -691,8 +687,8 @@ mod tests
 		assert_eq!(
 			rows,
 			serde_json::json!([
-				{ "cik": "9999981", "ticker": "ZZZA", "exchange": "NYSE", "price": 12.5 },
-				{ "cik": "9999982", "ticker": null, "exchange": null, "price": 12.5 },
+				{ "cik": "9999981", "ticker": "ZZZA", "exchange": "NYSE" },
+				{ "cik": "9999982", "ticker": null, "exchange": null },
 			]),
 			"one row per security with its first ticker, a duplicate CIK once, an unknown CIK left out",
 		);
